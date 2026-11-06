@@ -9,7 +9,7 @@
 // (id "main") inside its agent modal.
 
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import { HERMES_AGENT_NAMES } from "@/lib/hermes-agents";
+import { SUBAGENT_FEED_NAMES } from "@/lib/hermes-agents";
 
 type SubagentEvent = {
   ts: number | null;
@@ -249,7 +249,7 @@ const MESSAGEABLE_SOURCES = new Set(["telegram", "discord", "slack", "whatsapp",
 // Message box under the agent's Activity: posts into its live chat session as
 // if typed there (see /api/agents/message).
 function MessageComposer({ agent, entry }: { agent: string; entry: HermesSubagent | null }) {
-  const name = HERMES_AGENT_NAMES[agent] || agent;
+  const name = SUBAGENT_FEED_NAMES[agent] || agent;
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [status, setStatus] = useState<{ ok: boolean; msg: string } | null>(null);
@@ -415,7 +415,7 @@ function SubagentModal({ id, agent, onClose }: { id: string; agent: string; onCl
             <div className="min-w-0">
               <div className="text-sm font-medium text-linear-text">
                 {subagent?.kind === "kanban" ? subagent.title || "Kanban run"
-                  : subagent?.kind === "cron" ? subagent.title || "Cron run" : "Hermes subagent"}
+                  : subagent?.kind === "cron" ? subagent.title || "Cron run" : agent === "claude" ? "Claude subagent" : "Hermes subagent"}
               </div>
               <div className="text-[10px] text-linear-text-tertiary font-mono">{id}</div>
               {subagent && (
@@ -423,7 +423,7 @@ function SubagentModal({ id, agent, onClose }: { id: string; agent: string; onCl
                   <StatusPill status={subagent.status} />
                   {subagent.model && <span className="text-linear-accent font-mono">{subagent.model}</span>}
                   <span>{subagent.toolCallCount} tool calls</span>
-                  <span>{formatTokens(subagent.inputTokens)} in / {formatTokens(subagent.outputTokens)} out</span>
+                  {agent !== "claude" && <span>{formatTokens(subagent.inputTokens)} in / {formatTokens(subagent.outputTokens)} out</span>}
                   {subagent.startedAt && (
                     <span>
                       {formatElapsed((subagent.endedAt || Date.now()) - subagent.startedAt)}
@@ -435,7 +435,8 @@ function SubagentModal({ id, agent, onClose }: { id: string; agent: string; onCl
             </div>
           </div>
           <div className="flex items-start gap-3 flex-shrink-0">
-            {(subagent?.status === "running" || subagent?.status === "stalled") && (
+            {/* Claude's local agents have no Hermes bridge; Claude stops them with agent_stop. */}
+            {agent !== "claude" && (subagent?.status === "running" || subagent?.status === "stalled") && (
               <StopRunButton agent={agent} sessionId={id} />
             )}
             <button onClick={onClose} className="text-linear-text-tertiary hover:text-linear-text text-lg leading-none">×</button>
@@ -450,7 +451,7 @@ function SubagentModal({ id, agent, onClose }: { id: string; agent: string; onCl
 // hideWhenEmpty: render nothing when the agent has no runs in the window, so
 // agents that rarely delegate don't add a permanent empty panel.
 export default function HermesSubagents({ agent = "bernie", hideWhenEmpty = false }: { agent?: string; hideWhenEmpty?: boolean }) {
-  const name = HERMES_AGENT_NAMES[agent] || agent;
+  const name = SUBAGENT_FEED_NAMES[agent] || agent;
   const [subagents, setSubagents] = useState<HermesSubagent[]>([]);
   const [stale, setStale] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -483,7 +484,7 @@ export default function HermesSubagents({ agent = "bernie", hideWhenEmpty = fals
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-xs font-medium text-linear-text-secondary uppercase tracking-wider">
-          {name}&apos;s Subagents, Kanban &amp; Cron Runs {running > 0 ? `(${running} working)` : ""}
+          {name}&apos;s {agent === "claude" ? "Local Subagents" : "Subagents, Kanban & Cron Runs"} {running > 0 ? `(${running} working)` : ""}
         </h3>
         {(stale || error) && (
           <span className="text-[10px] px-2 py-0.5 rounded-full border border-amber-500/40 text-amber-400 bg-amber-500/10" title={error || undefined}>
@@ -494,7 +495,7 @@ export default function HermesSubagents({ agent = "bernie", hideWhenEmpty = fals
 
       {subagents.length === 0 ? (
         <div className="rounded-lg border border-linear-border bg-linear-bg-secondary px-4 py-3 text-xs text-linear-text-tertiary">
-          No Hermes subagents, kanban or cron runs in the last 24 hours.
+          {agent === "claude" ? "No local subagents" : "No Hermes subagents, kanban or cron runs"} in the last 24 hours.
         </div>
       ) : (
         <div className={`grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 overflow-hidden ${stale ? "opacity-60" : ""}`}>

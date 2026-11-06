@@ -6751,6 +6751,8 @@ export default function Home() {
               <HermesSubagents agent="shinny" />
               <HermesSubagents agent="edward" />
               <HermesSubagents agent="lucy" hideWhenEmpty />
+              {/* Local-model subagents Claude Code spawns (local-subagents MCP on the PC). */}
+              <HermesSubagents agent="claude" />
 
               {/* Agent Detail Modal */}
               {selectedAgent && !selectedAgentFile && (

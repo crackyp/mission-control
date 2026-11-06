@@ -13,3 +13,12 @@ export const HERMES_AGENT_NAMES: Record<string, string> = {
 export function isHermesAgent(id: string): boolean {
   return Object.prototype.hasOwnProperty.call(HERMES_AGENT_NAMES, id);
 }
+
+// Snapshots in the same shape that are not Hermes agents (no card, no Summon):
+// "claude" = local-model subagents Claude Code spawns via the local-subagents
+// MCP, exported by H:\programz\local-subagents\mc-export.py on the PC.
+export const SUBAGENT_FEED_NAMES: Record<string, string> = { ...HERMES_AGENT_NAMES, claude: "Claude" };
+
+export function hasSubagentFeed(id: string): boolean {
+  return Object.prototype.hasOwnProperty.call(SUBAGENT_FEED_NAMES, id);
+}

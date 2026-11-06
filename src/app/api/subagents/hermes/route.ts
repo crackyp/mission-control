@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { promises as fs } from "fs";
 import { hermesSubagentsFileFor } from "@/lib/runtime-config";
-import { isHermesAgent } from "@/lib/hermes-agents";
+import { hasSubagentFeed } from "@/lib/hermes-agents";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +18,7 @@ export async function GET(request: Request) {
   const headers = { "Cache-Control": "no-store, max-age=0" };
   const params = new URL(request.url).searchParams;
   const agent = params.get("agent") || "bernie";
-  if (!isHermesAgent(agent)) {
+  if (!hasSubagentFeed(agent)) {
     return NextResponse.json({ error: "Unknown Hermes agent", subagents: [] }, { status: 400, headers });
   }
   const path = hermesSubagentsFileFor(agent);
