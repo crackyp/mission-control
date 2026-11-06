@@ -43,6 +43,8 @@ type HermesSubagent = {
   inputTokens: number;
   outputTokens: number;
   eventsTotal: number;
+  // Latest prompt size and the model's window (Claude's local agents only so far).
+  context?: { usedTokens: number; maxTokens: number };
   recent?: SubagentEvent[];
   // The agent's own session ("main") only
   title?: string | null;
@@ -80,6 +82,35 @@ function formatElapsed(ms: number) {
 function formatTokens(n: number) {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`;
   return n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
+}
+
+// How full a run's context window is, styled like the agent cards' bar.
+// Without a known window (the model was busy when asked) it shows the size alone.
+function ContextBar({ context }: { context?: HermesSubagent["context"] }) {
+  if (!context || !(context.usedTokens > 0)) return null;
+  const { usedTokens, maxTokens } = context;
+  const percent = maxTokens > 0 ? Math.min(999, Math.round((usedTokens / maxTokens) * 100)) : null;
+  return (
+    <div className="mb-2 px-2 py-1.5 rounded border border-linear-border bg-linear-bg">
+      <div className="flex items-center justify-between text-[10px]">
+        <span className="text-linear-text-tertiary">Context window</span>
+        <span className="text-linear-text-secondary">
+          {percent === null ? `${formatTokens(usedTokens)}` : `${formatTokens(usedTokens)} / ${formatTokens(maxTokens)} (${percent}%)`}
+        </span>
+      </div>
+      {percent !== null && (
+        <div className="mt-1 h-1.5 rounded-full border border-linear-border bg-linear-bg-secondary overflow-hidden">
+          <div
+            className="h-full rounded-full"
+            style={{
+              width: `${Math.min(100, percent)}%`,
+              backgroundColor: percent >= 85 ? "#ef4444" : percent >= 60 ? "#f59e0b" : "#22c55e",
+            }}
+          />
+        </div>
+      )}
+    </div>
+  );
 }
 
 function StatusPill({ status }: { status: HermesSubagent["status"] }) {
@@ -423,7 +454,13 @@ function SubagentModal({ id, agent, onClose }: { id: string; agent: string; onCl
                   <StatusPill status={subagent.status} />
                   {subagent.model && <span className="text-linear-accent font-mono">{subagent.model}</span>}
                   <span>{subagent.toolCallCount} tool calls</span>
-                  {agent !== "claude" && <span>{formatTokens(subagent.inputTokens)} in / {formatTokens(subagent.outputTokens)} out</span>}
+                  {(agent !== "claude" || subagent.inputTokens > 0) && <span>{formatTokens(subagent.inputTokens)} in / {formatTokens(subagent.outputTokens)} out</span>}
+                  {subagent.context && subagent.context.usedTokens > 0 && (
+                    <span>
+                      context {formatTokens(subagent.context.usedTokens)}
+                      {subagent.context.maxTokens > 0 ? ` / ${formatTokens(subagent.context.maxTokens)}` : ""}
+                    </span>
+                  )}
                   {subagent.startedAt && (
                     <span>
                       {formatElapsed((subagent.endedAt || Date.now()) - subagent.startedAt)}
@@ -547,6 +584,8 @@ export default function HermesSubagents({ agent = "bernie", hideWhenEmpty = fals
                   )}
                 </div>
               )}
+
+              <ContextBar context={sub.context} />
 
               <div className="flex items-center justify-between text-[10px] text-linear-text-tertiary">
                 <span>{sub.toolCallCount} tool calls</span>
