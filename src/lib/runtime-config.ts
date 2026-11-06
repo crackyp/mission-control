@@ -54,10 +54,11 @@ export const runtimeConfig = {
   hermesSubagentsFile:
     process.env.MC_HERMES_SUBAGENTS_FILE || join(SHARED, "bernie", "subagents.json"),
 
-  // H3 Studio (render-studio/h3-dashboard.py) on the Mac. Unlike llama-swap it
-  // binds 0.0.0.0, so the Pi reaches it directly; /api/h3studio proxies to it.
+  // Flex video studio (media-studio/server.py on the Windows PC, /h3/ surface).
+  // Same API contract the old Mac h3-dashboard.py served, rendered by Pika H3
+  // Flex on the 3090 Ti. /api/h3studio proxies to it.
   h3StudioUrl:
-    process.env.MC_H3_STUDIO_URL || "http://192.168.4.38:8189",
+    process.env.MC_H3_STUDIO_URL || "http://192.168.4.36:8190/h3",
 
   // Media Studio backend (media-studio/server.py) on the Windows PC:
   // Qwen-Image-2.1 on its local ComfyUI. /api/mediastudio proxies to it.

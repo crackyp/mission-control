@@ -593,12 +593,12 @@ export default function H3StudioDashboard() {
   const engineNote = fs
     ? comfyUp
       ? "Face swap runs the WAN VACE pipeline on ComfyUI (:8188)."
-      : 'Face swap needs ComfyUI for the WAN VACE pipeline — start it with the "Start ComfyUI" launcher on the Mac, then this unlocks.'
+      : 'Face swap (WAN VACE) is not available on the Flex engine yet — it stays on the Mac\'s original h3.c stack.'
     : opts && !opts.h3c_available
     ? "The h3 binary is missing or not executable."
     : mode === "ref2va" && opts && !ref2vaReady
     ? "The Ref2VA checkpoint is not available — reference mode is disabled."
-    : "Native h3.c (Metal). Faster and much smaller in memory, but no queue — one render at a time.";
+    : "Pika H3 Flex on the studio PC — 6-step distilled rendering at a fraction of h3.c\'s time."
 
   const goDisabled =
     !opts || submitting || (fs ? !comfyUp : !opts.h3c_available || (mode === "ref2va" && !ref2vaReady));
@@ -726,7 +726,7 @@ export default function H3StudioDashboard() {
     if (!names.length) return;
     setPropsFor(null);
     const what = names.length === 1 ? names[0] : `${names.length} renders`;
-    if (!confirm(`Move ${what} to the Trash on the Mac?\n\nThey stay recoverable from Finder.`)) return;
+    if (!confirm(`Move ${what} to the Trash on the studio PC?\n\nThey stay recoverable from Finder.`)) return;
     try {
       const j = await post("delete", { names });
       setSel((s) => new Set(Array.from(s).filter((n) => !names.includes(n))));
@@ -778,10 +778,10 @@ export default function H3StudioDashboard() {
         pulse: true,
         label: "RENDERING",
         color: "text-violet-400",
-        desc: `${running.prefix || "render"} · ${running.renderer === "h3.c" ? "native h3.c" : "WAN VACE face swap"}`,
+        desc: `${running.prefix || "render"} · ${running.renderer === "h3.c" ? "native h3.c" : running.renderer === "flex" ? "Pika H3 Flex" : "WAN VACE face swap"}`,
       }
     : fs && !comfyUp
-    ? { tone: "warn" as const, pulse: false, label: "COMFYUI DOWN", color: "text-amber-400", desc: "Face swap is unavailable until ComfyUI is started on the Mac" }
+    ? { tone: "warn" as const, pulse: false, label: "COMFYUI DOWN", color: "text-amber-400", desc: "Face swap is unavailable on the Flex engine" }
     : { tone: "off" as const, pulse: false, label: status ? "IDLE" : "CONNECTING", color: "text-linear-text-secondary", desc: "Nothing rendering right now" };
 
   const etaLeft = etaRef.current ? etaRef.current.left - (Date.now() - etaRef.current.at) / 1000 : null;
@@ -825,7 +825,7 @@ export default function H3StudioDashboard() {
                 <div className={SECTION_TITLE}>Live Render</div>
                 <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-violet-400">
                   <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-violet-400" />
-                  {running.renderer === "h3.c" ? "h3.c" : "wan vace"}
+                  {running.renderer === "h3.c" ? "h3.c" : running.renderer === "flex" ? "flex" : "wan vace"}
                 </span>
               </div>
               <LiveCard
@@ -1292,7 +1292,7 @@ export default function H3StudioDashboard() {
       </section>
 
       <div className="flex flex-wrap justify-between gap-2 px-1 font-mono text-[10px] text-linear-text-tertiary">
-        <span>poll 3s · backend render-studio/h3-dashboard.py on the Mac</span>
+        <span>poll 3s · backend media-studio/server.py on the studio PC (Pika H3 Flex)</span>
         <span>outputs ~/ai/ComfyUI/output</span>
       </div>
 
@@ -1458,7 +1458,7 @@ function LiveCard({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-linear-border pt-3">
-        <span className="text-[11px] text-linear-text-tertiary">h3.c writes the video only at the end — stopping discards everything so far.</span>
+        <span className="text-[11px] text-linear-text-tertiary">Flex writes the video only at the end — stopping discards everything so far.</span>
         <button
           type="button"
           onClick={onCancel}

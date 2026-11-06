@@ -2,7 +2,7 @@
 
 // MediaStudio — the "Media Studio" tab. Image: prompt Qwen-Image-2.1 on the
 // Windows PC's ComfyUI through /api/mediastudio/* (a pass-through to
-// H:\programz\media-studio\server.py). Video: the existing H3 Studio, plus
+// H:\programz\media-studio\server.py). Video: the Flex studio (Pika H3 Flex on the studio PC), plus
 // an Upscale page (SeedVR2 on the same PC backend).
 
 import { useCallback, useEffect, useRef, useState } from "react";
