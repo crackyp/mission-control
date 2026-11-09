@@ -73,14 +73,17 @@ export const runtimeConfig = {
 
   // mc-bridge Hermes plugin in each agent's gateway (<hermes home>/plugins/mc-bridge):
   // /api/agents/message posts into the agent's live chat session. One port per
-  // gateway process; all share MC_HERMES_BRIDGE_TOKEN.
+  // gateway process; all share MC_HERMES_BRIDGE_TOKEN. Both hosts run ONE
+  // multiplexed gateway (gateway.multiplex_profiles) serving every profile, so
+  // only the default profile's bridge binds (:8096) and its session store holds
+  // every profile's sessions; the profiles' own settings.json ports never bind.
   hermesBridgeUrls: {
     bernie: process.env.MC_HERMES_BRIDGE_BERNIE || "http://192.168.4.38:8096",
     shinny: process.env.MC_HERMES_BRIDGE_SHINNY || "http://192.168.4.36:8096",
-    edward: process.env.MC_HERMES_BRIDGE_EDWARD || "http://192.168.4.36:8097",
-    lucy: process.env.MC_HERMES_BRIDGE_LUCY || "http://192.168.4.36:8098",
-    mark: process.env.MC_HERMES_BRIDGE_MARK || "http://192.168.4.38:8095",
-    rich: process.env.MC_HERMES_BRIDGE_RICH || "http://192.168.4.36:8094",
+    edward: process.env.MC_HERMES_BRIDGE_EDWARD || "http://192.168.4.36:8096",
+    lucy: process.env.MC_HERMES_BRIDGE_LUCY || "http://192.168.4.36:8096",
+    mark: process.env.MC_HERMES_BRIDGE_MARK || "http://192.168.4.38:8096",
+    rich: process.env.MC_HERMES_BRIDGE_RICH || "http://192.168.4.36:8096",
   } as Record<string, string>,
   hermesBridgeToken: process.env.MC_HERMES_BRIDGE_TOKEN || "",
 
@@ -202,8 +205,8 @@ export const runtimeConfig = {
 };
 
 // Snapshot path for any Hermes agent with a card (src/lib/hermes-agents.ts).
-// Bernie's comes from the Mac; Edward and Lucy are Hermes profiles on the PC,
-// whose hermes-agents-export.py writes shared/<id>/subagents.json every 5s.
+// Bernie's and Mark's come from the Mac; Shinny, Edward, Lucy and Rich are Hermes
+// profiles on the PC, whose hermes-agents-export.py writes shared/<id>/subagents.json every 5s.
 export function hermesSubagentsFileFor(agentId: string): string {
   return agentId === "bernie" ? runtimeConfig.hermesSubagentsFile : join(SHARED, agentId, "subagents.json");
 }

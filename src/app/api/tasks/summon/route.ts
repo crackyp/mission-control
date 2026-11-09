@@ -5,8 +5,8 @@ import { HERMES_AGENT_NAMES } from "@/lib/hermes-agents";
 
 export const dynamic = "force-dynamic";
 
-// Summon a Hermes agent (Bernie on the Mac; Shinny, Edward or Lucy on the PC)
-// to work kanban cards.
+// Summon a Hermes agent (Bernie or Mark on the Mac; Shinny, Edward, Lucy or Rich
+// on the PC) to work kanban cards.
 //
 // POST { ids: string[], agent?: string, model?: string } creates ONE one-shot
 // Hermes cron job that works the cards in order — one job, not one per card,
@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 // agent defaults to Bernie; model "" = the agent's default.
 
 // mc-cron.sh instance per agent: Shinny is the PC's default Hermes profile,
-// Edward and Lucy are named profiles (hermes -p). macModels: the agent's
+// Edward, Lucy, Rich (PC) and Mark (Mac) are named profiles (hermes -p). macModels: the agent's
 // config has the custom:mac provider that the picker's Mac llama-swap models
 // need — Lucy's config has only the PC's local model, so Lucy runs the default.
 // The PC hop flattens the prompt's newlines to spaces (mc-cron.sh quote_cmd).
@@ -26,6 +26,8 @@ const SUMMON_AGENTS: Record<string, { instance: string; macModels: boolean }> = 
   shinny: { instance: "pc", macModels: true },
   edward: { instance: "pc:edward", macModels: true },
   lucy: { instance: "pc:lucy", macModels: false },
+  mark: { instance: "mac:mark", macModels: true },
+  rich: { instance: "pc:rich", macModels: true },
 };
 
 const SSH_TARGET = process.env.MC_HERMES_SSH_TARGET || "kev@192.168.4.38";
