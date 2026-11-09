@@ -79,6 +79,8 @@ export const runtimeConfig = {
     shinny: process.env.MC_HERMES_BRIDGE_SHINNY || "http://192.168.4.36:8096",
     edward: process.env.MC_HERMES_BRIDGE_EDWARD || "http://192.168.4.36:8097",
     lucy: process.env.MC_HERMES_BRIDGE_LUCY || "http://192.168.4.36:8098",
+    mark: process.env.MC_HERMES_BRIDGE_MARK || "http://192.168.4.38:8095",
+    rich: process.env.MC_HERMES_BRIDGE_RICH || "http://192.168.4.36:8094",
   } as Record<string, string>,
   hermesBridgeToken: process.env.MC_HERMES_BRIDGE_TOKEN || "",
 

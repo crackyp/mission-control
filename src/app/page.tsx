@@ -6751,6 +6751,9 @@ export default function Home() {
               <HermesSubagents agent="shinny" />
               <HermesSubagents agent="edward" />
               <HermesSubagents agent="lucy" hideWhenEmpty />
+              {/* Mark (Mac) and Rich (PC): Sterling Cooper marketing team. */}
+              <HermesSubagents agent="mark" />
+              <HermesSubagents agent="rich" />
               {/* Local-model subagents Claude Code spawns (local-subagents MCP on the PC). */}
               <HermesSubagents agent="claude" />
 

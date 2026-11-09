@@ -1,5 +1,6 @@
 // Hermes agents with cards on the Agents tab. Bernie is Hermes on the Mac;
-// Shinny, Edward and Lucy are Hermes profiles on the PC. Each host's exporter writes
+// Shinny, Edward and Lucy are Hermes profiles on the PC. Mark (Mac) and Rich (PC)
+// are the Sterling Cooper marketing team, Hermes profiles "mark" and "rich". Each host's exporter writes
 // the agent's snapshot to shared/<id>/subagents.json (hermesSubagentsFileFor
 // in runtime-config). No node imports here: client components use it too.
 export const HERMES_AGENT_NAMES: Record<string, string> = {
@@ -7,6 +8,8 @@ export const HERMES_AGENT_NAMES: Record<string, string> = {
   shinny: "Shinny",
   edward: "Edward",
   lucy: "Lucy",
+  mark: "Mark",
+  rich: "Rich",
 };
 
 // Own keys only: ids reach the API from query strings and become share paths.

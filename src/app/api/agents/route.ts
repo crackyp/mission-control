@@ -29,6 +29,8 @@ const AGENTS = [
   { id: "shinny", name: "Shinny", role: "PC Agent", emoji: "👻" },
   { id: "edward", name: "Edward", role: "Hermes Researcher", emoji: "🔎" },
   { id: "lucy", name: "Lucy", role: "Hermes Uncensored", emoji: "😈" },
+  { id: "mark", name: "Mark", role: "Marketing Lead (Mac)", emoji: "📣" },
+  { id: "rich", name: "Rich", role: "Marketing Partner (PC)", emoji: "💼" },
 ];
 
 type TokenUsage = {
