@@ -21,10 +21,16 @@ import { readCronJobs } from "./openclaw-cron";
 const SSH_TARGET = process.env.MC_HERMES_SSH_TARGET || "kev@192.168.4.38";
 const HELPER = process.env.MC_HERMES_CRON_HELPER || "/Users/kev/.hermes/scripts/mc-cron.sh";
 
+// `helper` is the mc-cron.sh instance; mark/rich are Hermes profiles
+// (Sterling Cooper marketing team) on the Mac and PC.
 const HERMES_INSTANCES = [
-  { id: "mac", label: "Mac" },
-  { id: "pc", label: "PC" },
+  { id: "mac", label: "Mac", helper: "mac" },
+  { id: "pc", label: "PC", helper: "pc" },
+  { id: "mark", label: "Mark", helper: "mac:mark" },
+  { id: "rich", label: "Rich", helper: "pc:rich" },
 ] as const;
+
+type HermesSource = (typeof HERMES_INSTANCES)[number]["id"];
 
 const HERMES_CACHE_TTL_MS = 60_000;
 
@@ -32,7 +38,7 @@ export type SourceJob = {
   id: string; // globally unique across sources (hermes ids are prefixed)
   name: string;
   enabled: boolean;
-  source: "openclaw" | "mac" | "pc";
+  source: "openclaw" | HermesSource;
   schedule: any; // normalized: at | every(everyMs) | cron(expr)
   state?: any; // raw job state (openclaw: lastRunAtMs/lastStatus)
 };
@@ -244,7 +250,7 @@ let hermesCache: { at: number; jobs: SourceJob[] } | null = null;
 async function fetchHermesJobsUncached(): Promise<SourceJob[]> {
   const results = await Promise.all(
     HERMES_INSTANCES.map(async (inst) => {
-      const out = await runHelper([inst.id, "read"], 30000);
+      const out = await runHelper([inst.helper, "read"], 30000);
       if (!out) return [];
       try {
         const data = JSON.parse(out.trim());
@@ -256,7 +262,7 @@ async function fetchHermesJobsUncached(): Promise<SourceJob[]> {
             id: `${inst.id}:${j.id}`,
             name: String(j.name),
             enabled: j.enabled !== false,
-            source: inst.id as "mac" | "pc",
+            source: inst.id,
             // Hermes' `state` is a status string ("scheduled"); the routes read
             // OpenClaw's state shape, so map last_run_at/last_status into it.
             state: {
@@ -296,7 +302,7 @@ export async function fetchHermesRunsSince(since: string): Promise<Map<string, H
   const runs = new Map<string, HermesRun[]>();
   await Promise.all(
     HERMES_INSTANCES.map(async (inst) => {
-      const out = await runHelper([inst.id, "runs-since", since], 30000);
+      const out = await runHelper([inst.helper, "runs-since", since], 30000);
       if (!out) return;
       try {
         const list = JSON.parse(out.trim());

@@ -395,6 +395,17 @@ function getWeekDates() {
   return Array.from({ length: 7 }, (_, i) => new Date(start.getTime() + i * 24 * 60 * 60 * 1000));
 }
 
+// Hermes cron sources: Mac/PC default profiles plus Mark (Mac profile) and
+// Rich (PC profile), the Sterling Cooper marketing team.
+type HermesSource = "mac" | "pc" | "mark" | "rich";
+const HERMES_SOURCES: HermesSource[] = ["mac", "pc", "mark", "rich"];
+const hermesSourceLabel = (src: string) =>
+  src === "pc" ? "PC" : src === "mark" ? "Mark" : src === "rich" ? "Rich" : "Mac";
+const hermesSourceText = (src: string) =>
+  src === "pc" ? "text-purple-300" : src === "mark" ? "text-amber-300" : src === "rich" ? "text-emerald-300" : "text-sky-300";
+const hermesSourceBorder = (src: string) =>
+  src === "pc" ? "border-purple-500/40" : src === "mark" ? "border-amber-500/40" : src === "rich" ? "border-emerald-500/40" : "border-sky-500/40";
+
 const scheduleColorStyles = [
   "bg-amber-500/15 border-amber-400/40 text-amber-200",
   "bg-emerald-500/15 border-emerald-400/40 text-emerald-200",
@@ -852,7 +863,7 @@ export default function Home() {
   const [jobError, setJobError] = useState<string | null>(null);
   const [savingJob, setSavingJob] = useState(false);
   const [runningJobId, setRunningJobId] = useState<string | null>(null);
-  const [cronSource, setCronSource] = useState<"openclaw" | "mac" | "pc">("openclaw");
+  const [cronSource, setCronSource] = useState<"openclaw" | HermesSource>("openclaw");
   const [hermesInstances, setHermesInstances] = useState<HermesInstance[]>([]);
   // Cron Manager bulk pause/resume: job ids ticked in the current source's list.
   const [bulkCronIds, setBulkCronIds] = useState<string[]>([]);
@@ -862,7 +873,7 @@ export default function Home() {
   const [hermesError, setHermesError] = useState<string | null>(null);
   const [hermesJobForm, setHermesJobForm] = useState<HermesJobForm | null>(null);
   const [hermesEditingId, setHermesEditingId] = useState<string | null>(null);
-  const [selectedHermesJob, setSelectedHermesJob] = useState<{ source: "mac" | "pc"; id: string } | null>(null);
+  const [selectedHermesJob, setSelectedHermesJob] = useState<{ source: HermesSource; id: string } | null>(null);
   const [hermesRuns, setHermesRuns] = useState<any[]>([]);
   const [loadingHermesRuns, setLoadingHermesRuns] = useState(false);
   const [twitterItems, setTwitterItems] = useState<any[]>([]);
@@ -1896,7 +1907,7 @@ export default function Home() {
   };
 
   const hermesAction = async (instance: string, op: string, jobId?: string) => {
-    if (op === "remove" && !confirm(`Remove this job from Hermes ${instance === "mac" ? "Mac" : "PC"}?`)) return;
+    if (op === "remove" && !confirm(`Remove this job from Hermes ${hermesSourceLabel(instance)}?`)) return;
     setHermesBusy(true);
     setHermesError(null);
     try {
@@ -1968,7 +1979,7 @@ export default function Home() {
     }
   };
 
-  const openHermesJobDetail = (source: "mac" | "pc", id: string) => {
+  const openHermesJobDetail = (source: HermesSource, id: string) => {
     setHermesRuns([]);
     setSelectedHermesJob({ source, id });
     // hermesInstances may not be loaded yet (only fetched when the Cron
@@ -4167,9 +4178,9 @@ export default function Home() {
                                   <div
                                     key={`${job.id}-${job.nextRun}-${jobIdx}`}
                                     onClick={() => {
-                                      if (job.source === "mac" || job.source === "pc") {
-                                        // hermes ids are prefixed "mac:<id>" / "pc:<id>"
-                                        openHermesJobDetail(job.source, job.id.split(":").slice(1).join(":"));
+                                      if ((HERMES_SOURCES as string[]).includes(job.source || "")) {
+                                        // hermes ids are prefixed "<source>:<id>" (mac/pc/mark/rich)
+                                        openHermesJobDetail(job.source as HermesSource, job.id.split(":").slice(1).join(":"));
                                         return;
                                       }
                                       const fullJob = cronJobs.find((cj) => cj.id === job.id);
@@ -4199,8 +4210,8 @@ export default function Home() {
                                           <span className="text-[9px] px-1 rounded border border-linear-border text-linear-text-tertiary uppercase">off</span>
                                         )}
                                         {job.source && job.source !== "openclaw" && (
-                                          <span className={`text-[9px] px-1 rounded border ${job.source === "pc" ? "border-purple-500/40 text-purple-300" : "border-sky-500/40 text-sky-300"}`}>
-                                            {job.source === "pc" ? "PC" : "Mac"}
+                                          <span className={`text-[9px] px-1 rounded border ${hermesSourceBorder(job.source)} ${hermesSourceText(job.source)}`}>
+                                            {hermesSourceLabel(job.source)}
                                           </span>
                                         )}
                                       </span>
@@ -4279,7 +4290,7 @@ export default function Home() {
                                     )}
                                     <span className="text-linear-text-secondary"> · {item.name}</span>
                                     {item.source && item.source !== 'openclaw' && (
-                                      <span className={item.source === 'pc' ? 'text-purple-300' : 'text-sky-300'}> ({item.source === 'pc' ? 'PC' : 'Mac'})</span>
+                                      <span className={hermesSourceText(item.source)}> ({hermesSourceLabel(item.source)})</span>
                                     )}
                                   </div>
                                 ))}
@@ -7862,7 +7873,7 @@ export default function Home() {
               <div className="flex items-center gap-3">
                 <h2 className="text-sm font-medium text-linear-text">Cron Manager</h2>
                 <div className="flex items-center gap-1">
-                  {(["openclaw", "mac", "pc"] as const).map((src) => (
+                  {(["openclaw", ...HERMES_SOURCES] as const).map((src) => (
                     <button
                       key={src}
                       onClick={() => {
@@ -7879,7 +7890,7 @@ export default function Home() {
                           : "text-linear-text-tertiary hover:bg-linear-bg-tertiary hover:text-linear-text-secondary"
                       }`}
                     >
-                      {src === "openclaw" ? "OpenClaw" : `Hermes — ${src === "mac" ? "Mac" : "PC"}`}
+                      {src === "openclaw" ? "OpenClaw" : `Hermes — ${hermesSourceLabel(src)}`}
                     </button>
                   ))}
                 </div>
@@ -8698,10 +8709,10 @@ export default function Home() {
                       <button
                         key={`${item.id}-${item.timeMs}-${idx}`}
                         onClick={() => {
-                          const m = /^(mac|pc):(.+)$/.exec(item.id || "");
+                          const m = /^(mac|pc|mark|rich):(.+)$/.exec(item.id || "");
                           if (m) {
                             setSelectedScheduleDay(null);
-                            openHermesJobDetail(m[1] as "mac" | "pc", m[2]);
+                            openHermesJobDetail(m[1] as HermesSource, m[2]);
                             return;
                           }
                           const fullJob = cronJobs.find((cj) => cj.id === item.id);
@@ -8722,7 +8733,7 @@ export default function Home() {
                             <span className="text-linear-text-tertiary"> · off</span>
                           )}
                           {item.source && item.source !== 'openclaw' && (
-                            <span className={item.source === 'pc' ? 'text-purple-300' : 'text-sky-300'}> · Hermes {item.source === 'pc' ? 'PC' : 'Mac'}</span>
+                            <span className={hermesSourceText(item.source)}> · Hermes {hermesSourceLabel(item.source)}</span>
                           )}
                           {item.status && <span className="text-linear-text-secondary"> · {item.status}</span>}
                           {item.summary && <span className="text-linear-text-secondary"> · {item.summary}</span>}
@@ -8878,8 +8889,8 @@ export default function Home() {
               <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 px-4 py-3 border-b border-linear-border">
                 <div className="flex items-center gap-2 min-w-0 grow basis-48">
                   <span className="text-sm font-medium text-linear-text truncate min-w-0">{hj?.name || selectedHermesJob.id}</span>
-                  <span className={`text-xs px-2 py-0.5 rounded border shrink-0 ${selectedHermesJob.source === "pc" ? "border-purple-500/40 text-purple-300" : "border-sky-500/40 text-sky-300"}`}>
-                    Hermes {selectedHermesJob.source === "pc" ? "PC" : "Mac"}
+                  <span className={`text-xs px-2 py-0.5 rounded border shrink-0 ${hermesSourceBorder(selectedHermesJob.source)} ${hermesSourceText(selectedHermesJob.source)}`}>
+                    Hermes {hermesSourceLabel(selectedHermesJob.source)}
                   </span>
                   {hj && (
                     <span className={`text-xs px-2 py-0.5 rounded shrink-0 ${hj.enabled ? "bg-linear-success/20 text-linear-success" : "bg-linear-text-tertiary/20 text-linear-text-tertiary"}`}>
@@ -8945,7 +8956,7 @@ export default function Home() {
               </div>
               <div className="p-4 space-y-4 overflow-y-auto max-h-[calc(80vh-56px)]">
                 {!hj ? (
-                  <div className="text-sm text-linear-text-tertiary">This job no longer exists on Hermes {selectedHermesJob.source === "pc" ? "PC" : "Mac"}.</div>
+                  <div className="text-sm text-linear-text-tertiary">This job no longer exists on Hermes {hermesSourceLabel(selectedHermesJob.source)}.</div>
                 ) : (
                   <>
                     <div className="grid grid-cols-2 gap-4 text-sm">
@@ -9036,7 +9047,7 @@ export default function Home() {
                                 </tr>
                               </thead>
                               <tbody>
-                                {selectedHermesJob.source === "mac"
+                                {selectedHermesJob.source === "mac" || selectedHermesJob.source === "mark"
                                   ? [...hermesRuns].reverse().map((r: any, idx: number) => (
                                       <tr key={`${r.ts}-${idx}`} className="border-t border-linear-border/50 align-top">
                                         <td className="px-2 py-2 whitespace-nowrap text-linear-text-secondary">{r.ts ? new Date(r.ts).toLocaleString() : "—"}</td>

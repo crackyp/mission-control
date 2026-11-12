@@ -17,9 +17,13 @@ export const revalidate = 0;
 const SSH_TARGET = process.env.MC_HERMES_SSH_TARGET || "kev@192.168.4.38";
 const HELPER = process.env.MC_HERMES_CRON_HELPER || "/Users/kev/.hermes/scripts/mc-cron.sh";
 
+// `helper` is the mc-cron.sh instance; mark/rich are Hermes profiles
+// (Sterling Cooper marketing team) on the Mac and PC.
 const INSTANCES = [
-  { id: "mac", name: "Hermes — Mac" },
-  { id: "pc", name: "Hermes — PC" },
+  { id: "mac", name: "Hermes — Mac", helper: "mac" },
+  { id: "pc", name: "Hermes — PC", helper: "pc" },
+  { id: "mark", name: "Hermes — Mark", helper: "mac:mark" },
+  { id: "rich", name: "Hermes — Rich", helper: "pc:rich" },
 ];
 
 type HelperResult = { ok: boolean; output: string; error?: string };
@@ -80,7 +84,7 @@ function parseJobsJson(raw: string): { jobs: any[] } | null {
 export async function GET() {
   const results = await Promise.all(
     INSTANCES.map(async (inst) => {
-      const res = await runHelper([inst.id, "read"], 30000);
+      const res = await runHelper([inst.helper, "read"], 30000);
       if (!res.ok) {
         return { ...inst, online: false, jobs: [], error: res.error || "unreachable" };
       }
@@ -122,7 +126,8 @@ export async function POST(req: Request) {
 
   const instance = String(body?.instance || "");
   const op = String(body?.op || "");
-  if (!INSTANCES.some((i) => i.id === instance)) {
+  const helperInstance = INSTANCES.find((i) => i.id === instance)?.helper;
+  if (!helperInstance) {
     return NextResponse.json({ error: "unknown instance" }, { status: 400 });
   }
   if (!OPS.has(op)) {
@@ -136,7 +141,7 @@ export async function POST(req: Request) {
     }
   }
 
-  const args: string[] = [instance, op];
+  const args: string[] = [helperInstance, op];
   const name = clean(body?.name, 200);
   const schedule = clean(body?.schedule, 200);
   const prompt = clean(body?.prompt, 20000);
@@ -221,7 +226,7 @@ export async function POST(req: Request) {
         targetId = m[1];
       }
       const set = await runHelper(
-        [instance, "set-model", targetId, model ? model : "-", provider ? provider : "-"],
+        [helperInstance, "set-model", targetId, model ? model : "-", provider ? provider : "-"],
         45000
       );
       if (!set.ok) {
