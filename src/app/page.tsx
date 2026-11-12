@@ -850,6 +850,7 @@ export default function Home() {
   const [jobForm, setJobForm] = useState<any>(null);
   const [jobBase, setJobBase] = useState<any>(null);
   const [jobError, setJobError] = useState<string | null>(null);
+  const [savingJob, setSavingJob] = useState(false);
   const [runningJobId, setRunningJobId] = useState<string | null>(null);
   const [cronSource, setCronSource] = useState<"openclaw" | "mac" | "pc">("openclaw");
   const [hermesInstances, setHermesInstances] = useState<HermesInstance[]>([]);
@@ -3111,9 +3112,12 @@ export default function Home() {
     setShowCronManager(true);
   };
 
+  // OpenClaw saves go through the gateway CLI, which takes ~30s on the Pi.
   const saveJob = async () => {
+    if (!jobForm || savingJob) return;
+    setSavingJob(true);
+    setJobError(null);
     try {
-      if (!jobForm) return;
       const schedule =
         jobForm.scheduleKind === "cron"
           ? { kind: "cron", expr: jobForm.cronExpr, tz: jobForm.cronTz }
@@ -3157,6 +3161,8 @@ export default function Home() {
       setJobBase(null);
     } catch (err: any) {
       setJobError(err?.message || "Save failed");
+    } finally {
+      setSavingJob(false);
     }
   };
 
@@ -8141,9 +8147,10 @@ export default function Home() {
                       </button>
                       <button
                         onClick={saveJob}
-                        className="px-3 py-1.5 bg-linear-accent hover:bg-linear-accent-hover text-white text-sm font-medium rounded-md transition-colors"
+                        disabled={savingJob}
+                        className="px-3 py-1.5 bg-linear-accent hover:bg-linear-accent-hover text-white text-sm font-medium rounded-md transition-colors disabled:opacity-60 disabled:cursor-wait"
                       >
-                        Save Job
+                        {savingJob ? "Saving… (~30s)" : "Save Job"}
                       </button>
                     </div>
                   </div>
