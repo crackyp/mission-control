@@ -60,6 +60,9 @@ type Lane = {
   gate: { lines: string[]; at: number } | null;
   now: string | null;
   session: Session | null;
+  // Latest prompt vs window. Exact from the worker profile's mc-context plugin; estimated from the
+  // transcript size for a session that started before it (or never recorded one).
+  context?: { usedTokens: number; maxTokens: number; at: number | null; estimated: boolean } | null;
 };
 
 type Run = {
@@ -152,6 +155,39 @@ function Chip({ status, label }: { status: string; label?: string }) {
       <span className="inline-block w-1.5 h-1.5 rounded-full" style={{ backgroundColor: STATUS_COLOR[status] || "#6b7280" }} />
       {label || status.replace(/_/g, " ")}
     </span>
+  );
+}
+
+function ContextMeter({ context }: { context: NonNullable<Lane["context"]> }) {
+  const { usedTokens, maxTokens, estimated } = context;
+  const pct = maxTokens > 0 ? Math.min(999, Math.round((usedTokens / maxTokens) * 100)) : null;
+  return (
+    <div title={estimated ? "Estimated from the transcript size; exact once the worker's mc-context plugin records a prompt" : undefined}>
+      <div className="flex items-center justify-between text-[10px]">
+        <span className="text-linear-text-tertiary">Context window{estimated ? " (est.)" : ""}</span>
+        <span className="text-linear-text-secondary">
+          {estimated ? "≈" : ""}{tokens(usedTokens)}{maxTokens > 0 ? ` / ${Math.round(maxTokens / 1000)}k` : ""}{pct !== null ? ` (${pct}%)` : ""}
+        </span>
+      </div>
+      {pct !== null && (
+        <div className="mt-1 h-1.5 rounded-full border border-linear-border bg-linear-bg-secondary overflow-hidden">
+          <div
+            className="h-full rounded-full"
+            style={{ width: `${Math.min(100, pct)}%`, backgroundColor: pct >= 85 ? "#ef4444" : pct >= 60 ? "#f59e0b" : "#22c55e" }}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function BoardLine({ board }: { board: Board }) {
+  const done = board.counts.done || 0;
+  const open = ["running", "ready", "todo", "blocked", "scheduled"].filter((k) => board.counts[k]).map((k) => `${board.counts[k]} ${k}`);
+  return (
+    <div className="text-[10px] text-linear-text-tertiary truncate" title={`${board.name}: ${done} of ${board.total} cards done`}>
+      📋 {board.name} · <span className="text-linear-text-secondary">{done}/{board.total} done</span>{open.length ? ` · ${open.join(" · ")}` : ""}
+    </div>
   );
 }
 
@@ -306,11 +342,13 @@ export default function BuildWorkerTile() {
           <div className="text-xs text-linear-text-tertiary mb-2">No kanban work in the last week.</div>
         )}
 
-        {board && (
+        {lane?.context && (
           <div className="mb-2 px-2 py-1.5 rounded border border-linear-border bg-linear-bg">
-            <BoardBar board={board} />
+            <ContextMeter context={lane.context} />
           </div>
         )}
+
+        {board && <div className="mb-2"><BoardLine board={board} /></div>}
 
         <div className="flex items-center justify-between gap-2 text-[10px] text-linear-text-tertiary">
           <span className="truncate">
@@ -375,6 +413,9 @@ function BuildWorkerModal({ onClose }: { onClose: () => void }) {
                   <span className="font-mono">{lane.board} · {lane.cardId}</span>
                   {lane.model && <span className="text-linear-accent font-mono">{lane.model}{lane.effort ? ` · ${lane.effort}` : ""}</span>}
                   {s && <span>{s.toolCallCount} tool calls · {tokens(s.inputTokens)} in / {tokens(s.outputTokens)} out</span>}
+                  {lane.context && lane.context.maxTokens > 0 && (
+                    <span>context {lane.context.estimated ? "≈" : ""}{tokens(lane.context.usedTokens)} / {Math.round(lane.context.maxTokens / 1000)}k ({Math.round((lane.context.usedTokens / lane.context.maxTokens) * 100)}%)</span>
+                  )}
                   {lane.startedAt && <span>{elapsed((lane.endedAt || Date.now()) - lane.startedAt)}</span>}
                   {snap?.stale && <span className="text-amber-400">feed stale ({elapsed(snap.snapshotAgeMs || 0)})</span>}
                 </div>

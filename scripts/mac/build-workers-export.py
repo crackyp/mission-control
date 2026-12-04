@@ -96,6 +96,59 @@ def profile_info(name):
     return info
 
 
+def window_for(profile, model):
+    """The profile's configured context window for a model (providers.*.models.<m>.context_length)."""
+    try:
+        import yaml
+        with open(os.path.join(HERMES, "profiles", profile or "", "config.yaml"), encoding="utf-8") as f:
+            cfg = yaml.safe_load(f) or {}
+        for prov in (cfg.get("providers") or {}).values():
+            m = ((prov or {}).get("models") or {}).get(model) if isinstance(prov, dict) else None
+            if isinstance(m, dict) and m.get("context_length"):
+                return int(m["context_length"])
+    except Exception:
+        pass
+    return None
+
+
+def context_for(profile, session_id, db_path, model):
+    """Latest prompt size vs window. Exact from the profile's mc-context.json (plugins/mc-context,
+    post_api_request hook); for a session that started before the plugin, an estimate from the
+    transcript size (system prompt + content + tool calls at ~3 chars/token — code and JSON are
+    dense; reasoning is not replayed; tool schemas are not counted)."""
+    if not session_id:
+        return None
+    try:
+        with open(os.path.join(HERMES, "profiles", profile or "", "mc-context.json"), encoding="utf-8") as f:
+            e = (json.load(f) or {}).get(session_id)
+        if e and e.get("promptTokens"):
+            return {"usedTokens": e["promptTokens"], "maxTokens": e.get("contextLength") or window_for(profile, model) or 0,
+                    "at": subx._ms(e.get("at")), "estimated": False}
+    except (OSError, ValueError):
+        pass
+    if not db_path or not os.path.exists(db_path):
+        return None
+    try:
+        con = _ro(db_path)
+        try:
+            chars = con.execute(
+                "SELECT COALESCE(SUM(LENGTH(COALESCE(content,'')) + LENGTH(COALESCE(tool_calls,''))), 0) FROM messages WHERE session_id = ?",
+                (session_id,),
+            ).fetchone()[0]
+            try:
+                chars += con.execute(
+                    "SELECT LENGTH(p.prompt) FROM sessions s JOIN system_prompts p ON p.hash = s.system_prompt_hash WHERE s.id = ?",
+                    (session_id,),
+                ).fetchone()[0] or 0
+            except (sqlite3.Error, TypeError):
+                pass
+        finally:
+            con.close()
+    except sqlite3.Error:
+        return None
+    return {"usedTokens": int(chars / 3.0), "maxTokens": window_for(profile, model) or 0, "at": None, "estimated": True} if chars else None
+
+
 def gate_lines(workspace, card_id, since=None):
     """The runner's verdict lines from qa/reports/<card>.txt ([PASS] build - ok, [COMMIT] …)."""
     if not workspace:
@@ -269,6 +322,7 @@ def card_entry(con, slug, board_name, t, run, keep):
         "gate": gate_lines(t["workspace_path"], t["id"], since=run["started_at"] if run else None),
         "now": subx.describe_now("running" if status == "running" else "done", events) if status == "running" else None,
         "session": {k: v for k, v in session.items() if not k.startswith("_")} if session else None,
+        "context": context_for((run["profile"] if run else None) or t["assignee"], session_id, db_path, model),
     }
     return entry
 
