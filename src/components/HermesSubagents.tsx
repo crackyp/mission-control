@@ -21,7 +21,7 @@ type SubagentEvent = {
   text?: string | null;
 };
 
-type HermesSubagent = {
+export type HermesSubagent = {
   id: string;
   // "subagent" = delegate_task child; "kanban" = Hermes cron run working the
   // board (overnight drain or Summon); "cron" = any other Hermes cron run.
@@ -219,7 +219,7 @@ function useHermesActivity(id: string, agent: string) {
   return { entry, error };
 }
 
-function TimelineBody({ entry, error, className }: { entry: HermesSubagent | null; error: string | null; className: string }) {
+export function TimelineBody({ entry, error, className }: { entry: HermesSubagent | null; error: string | null; className: string }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const pinnedToBottom = useRef(true);
 

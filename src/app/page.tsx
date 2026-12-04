@@ -4,6 +4,7 @@ import { DragDropContext, Draggable, Droppable } from "@hello-pangea/dnd";
 import type { DropResult } from "@hello-pangea/dnd";
 import { useCallback, useEffect, useMemo, useRef, useState, type TouchEvent } from "react";
 import HermesSubagents, { HermesActivityTimeline, HermesTokenUsage } from "@/components/HermesSubagents";
+import BuildWorkerTile from "@/components/BuildWorkerTile";
 import { isHermesAgent } from "@/lib/hermes-agents";
 import { SummonControls, SummonPicker } from "@/components/KanbanSummon";
 import LlmUsageDashboard from "@/components/LlmUsageDashboard";
@@ -6720,6 +6721,8 @@ export default function Home() {
                     )}
                   </div>
                 ))}
+                {/* Hermes kanban worker (build-studio) — one tile, fed by shared/bernie/build-workers.json */}
+                <BuildWorkerTile />
                 {subagents.map((sub) => (
                   <div
                     key={sub.sessionKey}
