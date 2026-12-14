@@ -11,6 +11,7 @@ import LlmUsageDashboard from "@/components/LlmUsageDashboard";
 import LlamaSwapDashboard from "@/components/LlamaSwapDashboard";
 import BlinkDashboard from "@/components/BlinkDashboard";
 import MediaStudio from "@/components/MediaStudio";
+import AgentChat from "@/components/AgentChat";
 import KnowledgeBase from "@/components/KnowledgeBase";
 import TokenUsageDashboard from "@/components/TokenUsageDashboard";
 import NewsletterDashboard from "@/components/NewsletterDashboard";
@@ -754,7 +755,7 @@ export default function Home() {
 
   // Goals state
   const [goals, setGoals] = useState<Goals>({ career: [], personal: [], business: [] });
-  const [activePanel, setActivePanel] = useState<"none" | "goals" | "services" | "calendar" | "personalCalendar" | "twitter" | "marketing" | "reminders" | "ideas" | "contentIdeas" | "memory" | "agents" | "comms" | "bitches" | "kpi" | "ga" | "llamaswap" | "h3studio" | "blink" | "kb" | "llmUsage" | "tokenUsage">("none");
+  const [activePanel, setActivePanel] = useState<"none" | "goals" | "services" | "calendar" | "personalCalendar" | "twitter" | "marketing" | "reminders" | "ideas" | "contentIdeas" | "memory" | "agents" | "comms" | "bitches" | "kpi" | "ga" | "llamaswap" | "h3studio" | "blink" | "kb" | "llmUsage" | "tokenUsage" | "agentChat">("agentChat"); // Kev 11-26: open on Agent Chat
   const [editingGoal, setEditingGoal] = useState<{ category: keyof Goals; index: number } | null>(null);
   const [editingGoalText, setEditingGoalText] = useState("");
   const [newGoalCategory, setNewGoalCategory] = useState<keyof Goals>("career");
@@ -820,6 +821,27 @@ export default function Home() {
   const [newContentIdeaBody, setNewContentIdeaBody] = useState("");
   const [newContentIdeaTags, setNewContentIdeaTags] = useState("");
 
+  // My Stories (Kev's real stories; the only source for first-person posts by Mark/Rich)
+  type Story = {
+    id: string;
+    title: string;
+    when: string;
+    story: string;
+    lesson: string;
+    canNameOrg: boolean;
+    createdAt: string;
+    updatedAt: string;
+  };
+  const emptyStoryForm = { title: "", when: "", story: "", lesson: "", canNameOrg: false };
+  const [stories, setStories] = useState<Story[]>([]);
+  const [isLoadingStories, setIsLoadingStories] = useState(false);
+  const [storyModalOpen, setStoryModalOpen] = useState(false);
+  const [editingStoryId, setEditingStoryId] = useState<string | null>(null);
+  const [storyForm, setStoryForm] = useState(emptyStoryForm);
+  const [isSavingStory, setIsSavingStory] = useState(false);
+  const [storyError, setStoryError] = useState("");
+  const [expandedStoryId, setExpandedStoryId] = useState<string | null>(null);
+
   // Engine topics state (the marketing engine's self-replenishing content calendar)
   type EngineTopic = {
     id: number;
@@ -869,6 +891,34 @@ export default function Home() {
   // Cron Manager bulk pause/resume: job ids ticked in the current source's list.
   const [bulkCronIds, setBulkCronIds] = useState<string[]>([]);
   const [bulkCronBusy, setBulkCronBusy] = useState(false);
+  // "Pause all crons" (Scheduled Tasks header), see /api/cron/pause-all.
+  const [cronPause, setCronPause] = useState<{
+    status: "idle" | "pausing" | "paused" | "resuming";
+    pausedAt?: number;
+    items: unknown[];
+    errors: string[];
+  } | null>(null);
+  const fetchCronPause = useCallback(async () => {
+    try {
+      const res = await fetch("/api/cron/pause-all", { cache: "no-store" });
+      if (res.ok) setCronPause(await res.json());
+    } catch (error) {
+      console.error("Failed to fetch cron pause state", error);
+    }
+  }, []);
+  const cronPauseAction = async (action: "pause" | "resume") => {
+    if (action === "pause" && !confirm("Pause every cron on OpenClaw, Mac, PC, Mark and Rich? They stay paused until you press Resume.")) return;
+    try {
+      const res = await fetch("/api/cron/pause-all", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      if (res.ok) setCronPause(await res.json());
+    } catch (error) {
+      console.error("Failed to change cron pause", error);
+    }
+  };
   const [hermesLoading, setHermesLoading] = useState(false);
   const [hermesBusy, setHermesBusy] = useState(false);
   const [hermesError, setHermesError] = useState<string | null>(null);
@@ -889,6 +939,11 @@ export default function Home() {
   const [selectedArtifact, setSelectedArtifact] = useState<any | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [isMobile, setIsMobile] = useState(false);
+  const [hydrated, setHydrated] = useState(false); // false during SSR/first paint: render the mobile-safe shell (nav hidden, no margin) so phones never get the desktop ml-56 squeeze
+  // Pre-hydration the nav is hidden everywhere (mobile-safe default): on a phone the SSR'd
+  // ml-56 + fixed nav squeezed the whole app to ~166px, which is what broke horizontal
+  // table scrolling in Agent Chat (tables scrolled inside a ~46px porthole).
+  const sidebarShown = hydrated ? sidebarOpen : false;
   const edgeSwipeStartXRef = useRef<number | null>(null);
   const edgeSwipeStartYRef = useRef<number | null>(null);
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
@@ -1282,13 +1337,14 @@ export default function Home() {
   }, [twitterTotalPages]);
 
   useEffect(() => {
-    const media = window.matchMedia("(max-width: 1024px)");
+    const media = window.matchMedia("(max-width: 859px)");
     const syncMobile = (mobile: boolean) => {
       setIsMobile(mobile);
       setSidebarOpen(!mobile);
     };
 
     syncMobile(media.matches);
+    setHydrated(true);
 
     const onChange = (event: MediaQueryListEvent) => syncMobile(event.matches);
     media.addEventListener("change", onChange);
@@ -1310,7 +1366,7 @@ export default function Home() {
     setSidebarOpen(false);
   };
 
-  const handlePanelChange = (panel: "none" | "goals" | "services" | "calendar" | "personalCalendar" | "twitter" | "marketing" | "reminders" | "ideas" | "contentIdeas" | "memory" | "agents" | "comms" | "bitches" | "kpi" | "ga" | "llamaswap" | "h3studio" | "blink" | "kb" | "llmUsage" | "tokenUsage") => {
+  const handlePanelChange = (panel: "none" | "goals" | "services" | "calendar" | "personalCalendar" | "twitter" | "marketing" | "reminders" | "ideas" | "contentIdeas" | "memory" | "agents" | "comms" | "bitches" | "kpi" | "ga" | "llamaswap" | "h3studio" | "blink" | "kb" | "llmUsage" | "tokenUsage" | "agentChat") => {
     setActivePanel((prev) => (panel === "none" ? "none" : prev === panel ? "none" : panel));
     if (isMobile) closeSidebar();
   };
@@ -1670,6 +1726,75 @@ export default function Home() {
     setNewContentIdeaTitle("");
     setNewContentIdeaBody("");
     setNewContentIdeaTags("");
+  };
+
+  const fetchStories = useCallback(async () => {
+    try {
+      setIsLoadingStories(true);
+      const response = await fetch("/api/stories", { cache: "no-store" });
+      if (!response.ok) throw new Error("Failed to fetch stories");
+      const data = await response.json();
+      setStories(Array.isArray(data.stories) ? data.stories : []);
+    } catch (error) {
+      console.error("Failed to fetch stories", error);
+    } finally {
+      setIsLoadingStories(false);
+    }
+  }, []);
+
+  const openStoryModal = (story?: Story) => {
+    setEditingStoryId(story ? story.id : null);
+    setStoryForm(
+      story
+        ? { title: story.title, when: story.when, story: story.story, lesson: story.lesson, canNameOrg: story.canNameOrg }
+        : emptyStoryForm
+    );
+    setStoryError("");
+    setStoryModalOpen(true);
+  };
+
+  const closeStoryModal = () => {
+    setStoryModalOpen(false);
+    setEditingStoryId(null);
+    setStoryForm(emptyStoryForm);
+    setStoryError("");
+  };
+
+  const saveStory = async () => {
+    if (!storyForm.title.trim() || !storyForm.story.trim()) return;
+    setIsSavingStory(true);
+    setStoryError("");
+    try {
+      const response = await fetch("/api/stories", {
+        method: editingStoryId ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(editingStoryId ? { id: editingStoryId, ...storyForm } : storyForm),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(data?.error || "Couldn't save the story");
+      closeStoryModal();
+      await fetchStories();
+    } catch (error) {
+      setStoryError(error instanceof Error ? error.message : "Couldn't save the story");
+    } finally {
+      setIsSavingStory(false);
+    }
+  };
+
+  const deleteStory = async (story: Story) => {
+    if (!window.confirm(`Delete the story "${story.title}"?\n\nMark and Rich won't be able to use it any more. This cannot be undone.`)) return;
+    try {
+      const response = await fetch("/api/stories", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: story.id }),
+      });
+      if (!response.ok) throw new Error("Failed to delete story");
+      setStories((prev) => prev.filter((s) => s.id !== story.id));
+    } catch (error) {
+      console.error("Failed to delete story", error);
+      alert(error instanceof Error ? error.message : "Failed to delete story");
+    }
   };
 
   const openNewContentIdeaModal = () => {
@@ -2958,6 +3083,14 @@ export default function Home() {
   };
 
   useEffect(() => {
+    if (activePanel !== "calendar") return;
+    fetchCronPause();
+    const working = cronPause?.status === "pausing" || cronPause?.status === "resuming";
+    const timer = setInterval(fetchCronPause, working ? 3000 : 60000);
+    return () => clearInterval(timer);
+  }, [activePanel, cronPause?.status, fetchCronPause]);
+
+  useEffect(() => {
     try {
       const raw = localStorage.getItem("mission-control:bitches:seen");
       if (raw) {
@@ -3661,7 +3794,7 @@ export default function Home() {
       )}
 
       {/* Linear-style Sidebar */}
-      <aside className={`fixed left-0 top-0 z-40 h-full bg-linear-bg-secondary border-r border-linear-border flex flex-col transition-all duration-200 ${sidebarOpen ? 'w-56' : 'w-0 overflow-hidden border-r-0'}`}>
+      <aside className={`fixed left-0 top-0 z-40 h-full bg-linear-bg-secondary border-r border-linear-border flex flex-col transition-all duration-200 ${sidebarShown ? 'w-56' : 'w-0 overflow-hidden border-r-0'}`}>
         {/* Logo */}
         <div className="h-14 flex items-center px-4 border-b border-linear-border">
           <div className="flex items-center gap-2">
@@ -3684,6 +3817,18 @@ export default function Home() {
           >
             <Icons.robot />
             <span>Agents</span>
+          </button>
+
+          <button
+            onClick={() => handlePanelChange("agentChat")}
+            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+              activePanel === "agentChat"
+                ? "bg-linear-bg-tertiary text-linear-text"
+                : "text-linear-text-secondary hover:bg-linear-bg-tertiary hover:text-linear-text"
+            }`}
+          >
+            <Icons.mail />
+            <span>Agent Chat</span>
           </button>
 
           <button
@@ -3870,7 +4015,7 @@ export default function Home() {
           </button>
 
           <button
-            onClick={() => { handlePanelChange("contentIdeas"); fetchContentIdeas(); fetchEngineTopics(); }}
+            onClick={() => { handlePanelChange("contentIdeas"); fetchContentIdeas(); fetchStories(); fetchEngineTopics(); }}
             className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition-colors ${
               activePanel === "contentIdeas"
                 ? "bg-linear-bg-tertiary text-linear-text"
@@ -3947,7 +4092,7 @@ export default function Home() {
       </aside>
 
       {/* Main Content */}
-      <main className={`min-h-screen transition-all duration-200 ${sidebarOpen && !isMobile ? 'ml-56' : 'ml-0'}`}>
+      <main className={`min-h-screen transition-all duration-200 ${sidebarShown && !isMobile ? 'ml-56' : 'ml-0' }`}>
         {/* Header */}
         <header className="min-h-14 border-b border-linear-border flex flex-wrap items-center justify-between gap-2 px-3 sm:px-6 py-2 bg-linear-bg">
           <div className="flex min-w-0 items-center gap-3 sm:gap-4">
@@ -3959,7 +4104,7 @@ export default function Home() {
               {sidebarOpen ? <Icons.chevronLeft /> : <Icons.menu />}
             </button>
             <h1 className="text-sm font-medium text-linear-text">
-              {activePanel === "goals" ? "Goals" : activePanel === "services" ? "System Services" : activePanel === "calendar" ? "Scheduled Tasks" : activePanel === "personalCalendar" ? "Calendar" : activePanel === "twitter" ? "Twitter" : activePanel === "kpi" ? "@kevteachesai KPIs" : activePanel === "ga" ? "kevteaches.ai Dashboard" : activePanel === "llamaswap" ? "Inference Core" : activePanel === "h3studio" ? "Media Studio" : activePanel === "blink" ? "Blink" : activePanel === "kb" ? "Knowledge Base" : activePanel === "llmUsage" ? "Handy Job LLM Usage" : activePanel === "tokenUsage" ? "Hermes Token Usage" : activePanel === "marketing" ? "Content Review" : activePanel === "reminders" ? "Reminders" : activePanel === "contentIdeas" ? "Content Ideas" : activePanel === "ideas" ? "Idea Vault" : activePanel === "memory" ? "Memory" : activePanel === "agents" ? "Agents & Subagents" : activePanel === "bitches" ? "Contacts" : "My Tasks"}
+              {activePanel === "goals" ? "Goals" : activePanel === "services" ? "System Services" : activePanel === "calendar" ? "Scheduled Tasks" : activePanel === "personalCalendar" ? "Calendar" : activePanel === "twitter" ? "Twitter" : activePanel === "kpi" ? "@kevteachesai KPIs" : activePanel === "ga" ? "kevteaches.ai Dashboard" : activePanel === "llamaswap" ? "Inference Core" : activePanel === "h3studio" ? "Media Studio" : activePanel === "blink" ? "Blink" : activePanel === "kb" ? "Knowledge Base" : activePanel === "llmUsage" ? "Handy Job LLM Usage" : activePanel === "tokenUsage" ? "Hermes Token Usage" : activePanel === "marketing" ? "Content Review" : activePanel === "reminders" ? "Reminders" : activePanel === "contentIdeas" ? "Content Ideas" : activePanel === "ideas" ? "Idea Vault" : activePanel === "memory" ? "Memory" : activePanel === "agents" ? "Agents & Subagents" : activePanel === "agentChat" ? "Agent Chat" : activePanel === "bitches" ? "Contacts" : "My Tasks"}
             </h1>
             {activePanel === "none" && (
               <span className="text-xs text-linear-text-tertiary">{tasks.length} tasks</span>
@@ -3993,6 +4138,29 @@ export default function Home() {
               />
               <kbd className="px-1.5 py-0.5 rounded bg-linear-bg-tertiary text-linear-text-tertiary text-[10px]">⌘K</kbd>
             </div>
+
+            {activePanel === "calendar" && (
+              <button
+                onClick={() => cronPauseAction(cronPause?.status === "paused" ? "resume" : "pause")}
+                disabled={cronPause === null || cronPause.status === "pausing" || cronPause.status === "resuming"}
+                title={cronPause?.errors?.length ? cronPause.errors.join("\n") : undefined}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-sm font-medium transition-colors disabled:opacity-60 ${
+                  cronPause?.status === "paused"
+                    ? "border-amber-500/60 bg-amber-500/10 text-amber-400 hover:bg-amber-500/20"
+                    : "border-linear-border bg-linear-bg-secondary hover:bg-linear-bg-tertiary text-linear-text"
+                }`}
+              >
+                <span>
+                  {cronPause?.status === "pausing"
+                    ? "Pausing all crons…"
+                    : cronPause?.status === "resuming"
+                      ? "Resuming…"
+                      : cronPause?.status === "paused"
+                        ? `Crons paused since ${new Date(cronPause.pausedAt || 0).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })} · Resume${cronPause.errors.length ? " ⚠" : ""}`
+                        : "Pause all crons"}
+                </span>
+              </button>
+            )}
 
             {activePanel === "calendar" && (
               <button
@@ -4600,6 +4768,26 @@ export default function Home() {
                           )}
                         </td>
                         <td className="px-4 py-3 text-xs text-linear-text-secondary whitespace-normal break-words max-w-[320px]">
+                          {item.isReply && (item.replyToUrl || item.replyToTweetId) && (
+                            <a
+                              href={item.replyToUrl || `https://x.com/kevteachesai/status/${item.replyToTweetId}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              title="Open the tweet this reply goes under"
+                              className="inline-flex items-center gap-1 mr-1 text-linear-accent hover:underline"
+                            >
+                              ↩ Parent
+                            </a>
+                          )}
+                          {item.isReply && !(item.replyToUrl || item.replyToTweetId) && (
+                            <span
+                              title={item.replyToFilename ? `Reply draft — post ${item.replyToFilename} (same day) first, then post this as a reply to it` : "Reply draft — post the parent tweet first, then post this as a reply to it"}
+                              className="inline-flex items-center gap-1 mr-1 text-linear-text-tertiary cursor-help"
+                            >
+                              ↩ Reply{item.replyToFilename ? ` to ${item.replyToFilename}` : ""}
+                            </span>
+                          )}
                           {item.text?.slice(0, 120)}{item.text?.length > 120 ? "…" : ""}
                         </td>
                         <td className="px-4 py-3 text-right">
@@ -5273,6 +5461,7 @@ export default function Home() {
           {activePanel === "llmUsage" && <LlmUsageDashboard />}
 
           {activePanel === "tokenUsage" && <TokenUsageDashboard />}
+          {activePanel === "agentChat" && <AgentChat />}
 
           {activePanel === "marketing" && (
             <div className="animate-fadeIn space-y-4">
@@ -5888,6 +6077,173 @@ export default function Home() {
                         className="px-4 py-2 text-sm bg-linear-accent text-white rounded-md hover:bg-linear-accent/90 disabled:opacity-50 transition-colors"
                       >
                         Save Idea
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* My Stories — Kev's real stories; Mark and Rich may only tell first-person stories from here */}
+              <div className="rounded-lg border border-linear-border bg-linear-bg-secondary p-4 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-lg font-semibold">My Stories</h2>
+                    <p className="text-sm text-linear-text-secondary">
+                      Real things that happened to you. Mark and Rich only tell first-person stories from this list.
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => openStoryModal()}
+                    className="px-4 py-2 bg-linear-accent text-white rounded-md text-sm font-medium hover:bg-linear-accent/90 transition-colors"
+                  >
+                    + New Story
+                  </button>
+                </div>
+
+                {isLoadingStories && stories.length === 0 ? (
+                  <div className="py-8 text-center text-linear-text-secondary">Loading stories...</div>
+                ) : stories.length === 0 ? (
+                  <div className="py-8 text-center text-linear-text-secondary">
+                    No stories yet. Add a real teaching moment, a client win, or a mistake you learned from.
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {stories.map((story) => {
+                      const expanded = expandedStoryId === story.id;
+                      return (
+                        <div key={story.id} className="p-3 rounded-md border border-linear-border bg-linear-bg-tertiary">
+                          <div className="flex items-start justify-between gap-3">
+                            <button
+                              onClick={() => setExpandedStoryId(expanded ? null : story.id)}
+                              className="flex-1 min-w-0 text-left"
+                              title={expanded ? "Collapse" : "Show the whole story"}
+                            >
+                              <h3 className="font-medium">{story.title}</h3>
+                              {story.when && (
+                                <div className="text-xs text-linear-text-tertiary mt-0.5">{story.when}</div>
+                              )}
+                              <p className={`text-sm text-linear-text-secondary mt-1 whitespace-pre-wrap ${expanded ? "" : "line-clamp-2"}`}>
+                                {story.story}
+                              </p>
+                              {expanded && story.lesson && (
+                                <p className="text-sm mt-2">
+                                  <span className="text-linear-text-tertiary">What I'd tell someone now: </span>
+                                  {story.lesson}
+                                </p>
+                              )}
+                              <div className="text-xs text-linear-text-tertiary mt-2">
+                                {story.canNameOrg ? "OK to name the organization" : "Don't name the organization"}
+                              </div>
+                            </button>
+                            <div className="flex items-center gap-1">
+                              <button
+                                onClick={() => openStoryModal(story)}
+                                title="Edit"
+                                className="p-1 text-linear-text-secondary hover:text-linear-text rounded hover:bg-linear-bg-tertiary"
+                              >
+                                ✎
+                              </button>
+                              <button
+                                onClick={() => deleteStory(story)}
+                                title="Delete"
+                                className="p-1 text-linear-text-secondary hover:text-red-500 rounded hover:bg-linear-bg-tertiary"
+                              >
+                                ✕
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {storyModalOpen && (
+                <div
+                  className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+                  onMouseDown={(e) => { if (e.target === e.currentTarget) closeStoryModal(); }}
+                >
+                  <div
+                    className="bg-linear-bg-secondary rounded-lg shadow-xl w-full max-w-lg border border-linear-border max-h-[90vh] overflow-y-auto"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="p-4 border-b border-linear-border">
+                      <h3 className="text-lg font-semibold">{editingStoryId ? "Edit Story" : "New Story"}</h3>
+                      <p className="text-sm text-linear-text-secondary">
+                        Only things that really happened. Mark and Rich use these details as written and never add to them.
+                      </p>
+                    </div>
+                    <div className="p-4 space-y-3">
+                      <div>
+                        <label htmlFor="story-title" className="block text-sm font-medium mb-1">Title</label>
+                        <input
+                          id="story-title"
+                          type="text"
+                          value={storyForm.title}
+                          onChange={(e) => setStoryForm({ ...storyForm, title: e.target.value })}
+                          className="w-full px-3 py-2 rounded-md border border-linear-border bg-linear-bg-tertiary text-sm"
+                          placeholder="e.g. The Copilot demo that froze in front of 200 people"
+                          autoFocus
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="story-when" className="block text-sm font-medium mb-1">When / where</label>
+                        <input
+                          id="story-when"
+                          type="text"
+                          value={storyForm.when}
+                          onChange={(e) => setStoryForm({ ...storyForm, when: e.target.value })}
+                          className="w-full px-3 py-2 rounded-md border border-linear-border bg-linear-bg-tertiary text-sm"
+                          placeholder="e.g. Spring 2025, agency AI training"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="story-body" className="block text-sm font-medium mb-1">What happened</label>
+                        <textarea
+                          id="story-body"
+                          value={storyForm.story}
+                          onChange={(e) => setStoryForm({ ...storyForm, story: e.target.value })}
+                          className="w-full px-3 py-2 rounded-md border border-linear-border bg-linear-bg-tertiary text-sm"
+                          placeholder="A few sentences: who, what you tried, what went wrong or surprised you, rough numbers if you know them."
+                          rows={6}
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="story-lesson" className="block text-sm font-medium mb-1">What you'd tell someone now</label>
+                        <textarea
+                          id="story-lesson"
+                          value={storyForm.lesson}
+                          onChange={(e) => setStoryForm({ ...storyForm, lesson: e.target.value })}
+                          className="w-full px-3 py-2 rounded-md border border-linear-border bg-linear-bg-tertiary text-sm"
+                          placeholder="The takeaway, in your words (optional)"
+                          rows={2}
+                        />
+                      </div>
+                      <label htmlFor="story-name-org" className="flex items-center gap-2 text-sm">
+                        <input
+                          id="story-name-org"
+                          type="checkbox"
+                          checked={storyForm.canNameOrg}
+                          onChange={(e) => setStoryForm({ ...storyForm, canNameOrg: e.target.checked })}
+                        />
+                        OK to name the organization or people involved
+                      </label>
+                      {storyError && <p className="text-sm text-red-500">{storyError}</p>}
+                    </div>
+                    <div className="p-4 border-t border-linear-border flex justify-end gap-2">
+                      <button
+                        onClick={closeStoryModal}
+                        className="px-4 py-2 text-sm text-linear-text-secondary hover:bg-linear-bg-tertiary rounded-md transition-colors"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        onClick={saveStory}
+                        disabled={isSavingStory || !storyForm.title.trim() || !storyForm.story.trim()}
+                        className="px-4 py-2 text-sm bg-linear-accent text-white rounded-md hover:bg-linear-accent/90 disabled:opacity-50 transition-colors"
+                      >
+                        {isSavingStory ? "Saving..." : editingStoryId ? "Save Changes" : "Save Story"}
                       </button>
                     </div>
                   </div>
@@ -9226,6 +9582,21 @@ export default function Home() {
                   ? ` Detected ${splitThreadText((editingTweetText ?? selectedTweet.text) || "").length} tweets.`
                   : ""}
               </div>
+              {(selectedTweet.isReply && (selectedTweet.replyToUrl || selectedTweet.replyToTweetId)) && (
+                <a
+                  href={selectedTweet.replyToUrl || `https://x.com/kevteachesai/status/${selectedTweet.replyToTweetId}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-sm text-linear-accent hover:underline"
+                >
+                  ↩ Open parent tweet (this draft is a reply to it) →
+                </a>
+              )}
+              {selectedTweet.isReply && !(selectedTweet.replyToUrl || selectedTweet.replyToTweetId) && (
+                <div className="text-xs text-linear-text-tertiary">
+                  ↩ Reply draft{selectedTweet.replyToFilename ? `: post ${selectedTweet.replyToFilename} (same day) first, then post this as a reply to it` : ": post the parent tweet first, then post this as a reply to it"}.
+                </div>
+              )}
               {selectedTweet.tweetUrl && (
                 <a href={selectedTweet.tweetUrl} target="_blank" rel="noreferrer" className="text-sm text-linear-accent hover:underline">
                   View on Twitter →
