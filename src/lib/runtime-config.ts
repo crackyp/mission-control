@@ -54,6 +54,13 @@ export const runtimeConfig = {
   hermesSubagentsFile:
     process.env.MC_HERMES_SUBAGENTS_FILE || join(SHARED, "bernie", "subagents.json"),
 
+  // Agent Chat hub (src/lib/agentchat.ts): Kev <-> Hermes agents and agent <-> agent
+  // messaging. The "missioncontrol" Hermes platform plugin on each box long-polls it.
+  agentChatDbPath:
+    process.env.MC_AGENTCHAT_DB || join(PROJECT_ROOT, "data", "agentchat.db"),
+  agentChatFilesDir:
+    process.env.MC_AGENTCHAT_FILES_DIR || join(PROJECT_ROOT, "data", "agentchat-files"),
+
   // Flex video studio (media-studio/server.py on the Windows PC, /h3/ surface).
   // Same API contract the old Mac h3-dashboard.py served, rendered by Pika H3
   // Flex on the 3090 Ti. /api/h3studio proxies to it.
@@ -127,6 +134,14 @@ export const runtimeConfig = {
     // on the shared drive — NOT in the Pi-local clawd dir — so both sides
     // read/write the same file. Engine side: engine/util.py content_ideas_file().
     process.env.MC_CONTENT_IDEAS_FILE_PATH || join(SHARED, "clawd", "content-ideas.json"),
+
+  // Kev's real stories (Content Ideas tab → My Stories). The marketing team (Mark/Rich)
+  // may only tell first-person stories from here. Every save also rewrites STORY-BANK.md
+  // next to it, which is the file the agents read.
+  storiesFilePath:
+    process.env.MC_STORIES_FILE_PATH || join(SHARED, "marketing", "products", "kevteaches", "stories.json"),
+  storyBankMdPath:
+    process.env.MC_STORY_BANK_MD_PATH || join(SHARED, "marketing", "products", "kevteaches", "STORY-BANK.md"),
 
   // Monday newsletter (kevteaches.ai Dashboard → Newsletter tab): Kev's ideas, the
   // topic plan, edit requests, and the issues Bernie pushes from the Mac
