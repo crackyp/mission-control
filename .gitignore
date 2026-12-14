@@ -53,3 +53,6 @@ NDH6SA~M
 /.next-deploy-fresh/
 /.next.failed-*/
 /data/uploads/
+
+# Pause-all-crons state
+/data/cron-pause.json
