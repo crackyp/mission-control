@@ -133,6 +133,10 @@ type PcSnapshot = {
   generatedAtIso?: string;
   llamaSwap?: LlamaSwap;
   hermes?: { byDayServer?: ServerDayRow[]; error?: string };
+  // Claude Code's local subagents (local-subagents MCP runs), same row shape.
+  claudeSubagents?: { byDayServer?: ServerDayRow[] };
+  // DeepSeek Harness sessions (dsh web + desktop) on this PC, same row shape.
+  dsh?: { byDayServer?: ServerDayRow[] };
   live?: Live;
   snapshotAgeMs?: number;
   stale?: boolean;
@@ -408,8 +412,21 @@ export default function TokenUsageDashboard() {
   // The KPI cards add the PC's Hermes and split both hosts by the machine whose
   // llama-swap served each session. The chart and tables below stay Mac-only.
   const pcHermes = inRange(pc?.hermes?.byDayServer, startDay);
-  const macServed = [...dmRows, ...pcHermes.filter((r) => r.server === "mac")];
-  const pcServed = [...pcHermes.filter((r) => r.server === "pc"), ...inRange(d?.pcServedByDay, startDay)];
+  const subagents = inRange(pc?.claudeSubagents?.byDayServer, startDay);
+  const subagentTotals = sumTotals(subagents);
+  const dsh = inRange(pc?.dsh?.byDayServer, startDay);
+  const macServed = [
+    ...dmRows,
+    ...pcHermes.filter((r) => r.server === "mac"),
+    ...subagents.filter((r) => r.server === "mac"),
+    ...dsh.filter((r) => r.server === "mac"),
+  ];
+  const pcServed = [
+    ...pcHermes.filter((r) => r.server === "pc"),
+    ...inRange(d?.pcServedByDay, startDay),
+    ...subagents.filter((r) => r.server === "pc"),
+    ...dsh.filter((r) => r.server === "pc"),
+  ];
   const macTotals = sumTotals(macServed);
   const pcTotals = sumTotals(pcServed);
   const rangeTotals = sumTotals([...macServed, ...pcServed]);
@@ -426,10 +443,13 @@ export default function TokenUsageDashboard() {
   }
   const byModel = [...modelAgg.values()].sort((a, b) => b.billedTokens - a.billedTokens).slice(0, 10);
 
-  const dayAgg = new Map<string, { day: string; billedTokens: number }>();
+  // Hermes stores input_tokens with cached tokens already subtracted out, so
+  // billed + cache (read + write) is every token, with no double counting.
+  const dayAgg = new Map<string, { day: string; billedTokens: number; cacheTokens: number }>();
   for (const r of dmRows) {
-    const cur = dayAgg.get(r.day) || { day: r.day, billedTokens: 0 };
+    const cur = dayAgg.get(r.day) || { day: r.day, billedTokens: 0, cacheTokens: 0 };
     cur.billedTokens += r.billedTokens || 0;
+    cur.cacheTokens += (r.cacheReadTokens || 0) + (r.cacheWriteTokens || 0);
     dayAgg.set(r.day, cur);
   }
   const byDay = [...dayAgg.values()].sort((a, b) => a.day.localeCompare(b.day));
@@ -481,7 +501,7 @@ export default function TokenUsageDashboard() {
 
       {/* scope note for the Hermes-session KPIs above */}
       <div className="text-[11px] leading-relaxed text-linear-text-tertiary">
-        Cards: Hermes on the Mac and the PC, split by the machine whose llama-swap served each session. The chart and tables below are the Mac only.
+        Cards: Hermes on the Mac and the PC, plus Claude&apos;s local subagents ({fmt(subagentTotals.billedTokens)} billed, {int(subagentTotals.sessions)} runs) and DeepSeek Harness, split by the machine that served each session. The chart and tables below are the Mac only.
       </div>
 
       {/* llama-swap's own request metrics: counts EVERY client, not just Hermes
@@ -521,9 +541,9 @@ export default function TokenUsageDashboard() {
         </div>
       )}
 
-      {/* by day (billed) — area chart */}
+      {/* by day (all tokens: billed + cache, stacked) — area chart */}
       <div className="rounded-lg border border-linear-border bg-linear-bg-secondary p-4">
-        <h4 className="mb-3 text-xs font-medium text-linear-text-secondary">Billed Tokens — {range.label}</h4>
+        <h4 className="mb-3 text-xs font-medium text-linear-text-secondary">All Tokens (billed + cache) — {range.label}</h4>
         {byDay.length === 0 ? (
           <div className="py-8 text-center text-sm text-linear-text-tertiary">No data in window.</div>
         ) : (
@@ -534,16 +554,21 @@ export default function TokenUsageDashboard() {
                   <stop offset="0%" stopColor="#8b5cf6" stopOpacity={0.5} />
                   <stop offset="100%" stopColor="#8b5cf6" stopOpacity={0} />
                 </linearGradient>
+                <linearGradient id="cacheGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#22d3ee" stopOpacity={0.35} />
+                  <stop offset="100%" stopColor="#22d3ee" stopOpacity={0} />
+                </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" stroke="#2a2a3a" vertical={false} />
               <XAxis dataKey="day" tick={{ fill: "#9ca3af", fontSize: 10 }} tickFormatter={(d: string) => d.slice(5)} tickLine={false} axisLine={{ stroke: "#333" }} />
               <YAxis tick={{ fill: "#9ca3af", fontSize: 10 }} tickFormatter={(v: number) => fmt(v)} tickLine={false} axisLine={false} width={46} />
               <Tooltip
                 contentStyle={{ background: "#16161e", border: "1px solid #333", borderRadius: 8, fontSize: 12 }}
-                formatter={(v: any) => [fmt(v as number) + " tokens", "billed"]}
+                formatter={(v: any, name: any) => [fmt(v as number) + " tokens", name]}
                 labelFormatter={(l) => String(l)}
               />
-              <Area type="monotone" dataKey="billedTokens" stroke="#8b5cf6" strokeWidth={2} fill="url(#billedGrad)" />
+              <Area type="monotone" dataKey="billedTokens" name="billed" stackId="all" stroke="#8b5cf6" strokeWidth={2} fill="url(#billedGrad)" />
+              <Area type="monotone" dataKey="cacheTokens" name="cache" stackId="all" stroke="#22d3ee" strokeWidth={2} fill="url(#cacheGrad)" />
             </AreaChart>
           </ResponsiveContainer>
         )}
