@@ -34,8 +34,25 @@ def db_for(profile):
     return os.path.join(HERMES, "state.db") if profile in ("", "default") else os.path.join(HERMES, "profiles", profile, "state.db")
 
 
+def taken_ids():
+    """Session ids already in the registry (parallel launches of identical prompts must not collide)."""
+    out = set()
+    try:
+        with open(REGISTRY, encoding="utf-8") as f:
+            for line in f:
+                try:
+                    out.add(json.loads(line).get("sessionId"))
+                except ValueError:
+                    pass
+    except OSError:
+        pass
+    return out
+
+
 def find_session(profile, t0, prompt_head, timeout=120):
+    """The session whose first user message IS the prompt (whole text: prompts often share a header)."""
     db = db_for(profile)
+    taken = taken_ids()
     deadline = time.time() + timeout
     while time.time() < deadline:
         try:
@@ -48,7 +65,7 @@ def find_session(profile, t0, prompt_head, timeout=120):
             ).fetchall()
             con.close()
             for sid, first in rows:
-                if first and first.strip()[:200] == prompt_head:
+                if first and first.strip() == prompt_head and sid not in taken:
                     return sid
         except sqlite3.Error:
             pass
@@ -107,7 +124,7 @@ def main():
         p = subprocess.Popen(cmd, cwd=a.cwd, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
                              start_new_session=True)
         pid = p.pid
-        sid = find_session(a.profile, t0, goal.strip()[:200])
+        sid = find_session(a.profile, t0, goal.strip())
         if not sid:
             print(json.dumps({"pid": pid, "sessionId": None, "error": "session not found within 120s; not registered"}))
             return 1
