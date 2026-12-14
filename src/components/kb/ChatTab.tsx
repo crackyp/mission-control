@@ -296,7 +296,7 @@ function HistoryRail({
                       <button
                         onClick={() => setConfirmId(c.id)}
                         aria-label={`Delete chat "${c.title}"`}
-                        className="md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 text-linear-text-tertiary hover:text-red-400 transition-colors duration-150 ease-out"
+                        className="[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus:opacity-100 text-linear-text-tertiary hover:text-red-400 transition-colors duration-150 ease-out"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>

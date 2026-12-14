@@ -5,6 +5,16 @@ module.exports = {
   ],
   darkMode: 'media',
   theme: {
+    // iPhone Duo: the cover screen (~382-466px wide) stays on the phone
+    // layout; the inner screen (~626-669px portrait) gets the tablet (md)
+    // layouts. Order matters, so the whole list is restated.
+    screens: {
+      sm: '576px',
+      md: '600px',
+      lg: '1024px',
+      xl: '1280px',
+      '2xl': '1536px',
+    },
     extend: {
       colors: {
         linear: {
