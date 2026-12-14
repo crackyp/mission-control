@@ -141,9 +141,38 @@ export async function GET() {
         if (!f.isFile()) continue;
         if (!f.name.endsWith(".txt")) continue;
         const path = join(folder, f.name);
-        const text = await readFile(path, "utf-8");
+        const rawText = await readFile(path, "utf-8");
+        // Reply drafts may carry a first-line `REPLY-TO: <tweet id or URL>` marker.
+        // It names the parent tweet but must never be part of the posted body,
+        // so strip it before serving/posting.
+        let replyMarker: string | null = null;
+        let text = rawText;
+        const markerMatch = rawText.match(/^\s*REPLY-TO:\s*(\S+)\s*\r?\n?/i);
+        if (markerMatch) {
+          replyMarker = markerMatch[1].trim();
+          text = rawText.slice(markerMatch[0].length).replace(/^\r?\n+/, "").trimEnd();
+        }
         const id = `${date}/${f.name}`;
         const posted = findPostedEntry(postedLog.posts, id, f.name, date, text);
+        // Reply-file convention: `x-<base>-reply.txt` replies to the sibling
+        // body `x-<base>.txt` in the same date dir. If that sibling is already
+        // posted, expose its tweet URL so Kev can reply to the right tweet.
+        const replyMatch = f.name.match(/^(.+)-reply\.txt$/);
+        let siblingEntry: PostedEntry | null = null;
+        let replyToFilename: string | null = null;
+        if (replyMatch) {
+          const siblingName = `${replyMatch[1]}.txt`;
+          replyToFilename = siblingName;
+          const siblingIdx = items.findIndex(
+            (it: any) => it.date === date && it.filename === siblingName
+          );
+          if (siblingIdx >= 0) {
+            siblingEntry = postedLog.posts.find(
+              (entry) =>
+                entry.filename === siblingName && (entry.date ? entry.date === date : true)
+            ) || null;
+          }
+        }
         items.push({
           id,
           date,
@@ -154,6 +183,14 @@ export async function GET() {
           postedAt: posted?.postedAt || null,
           tweetUrl: posted?.url || null,
           tweetId: posted?.tweetId || null,
+          isReply: Boolean(replyMatch || replyMarker),
+          replyToFilename,
+          replyToUrl: replyMarker?.startsWith("http")
+            ? replyMarker
+            : siblingEntry?.url || null,
+          replyToTweetId: replyMarker && !replyMarker.startsWith("http")
+            ? replyMarker
+            : siblingEntry?.tweetId || null,
         });
       }
     }
@@ -284,7 +321,12 @@ export async function POST(req: Request) {
       });
     }
 
-    const parsed: any = await runTwitter([TWITTER_SCRIPT, "post", text]);
+    const parsed: any = await runTwitter([
+      TWITTER_SCRIPT,
+      "post",
+      text,
+      ...(body?.replyTo ? ["--reply-to", String(body.replyTo).replace(/^https?:\/\/(www\.)?(x|twitter)\.com\/[^/]+\/status\//, "").replace(/\/.*$/, "")] : []),
+    ]);
     if (!parsed?.success) {
       return NextResponse.json({ error: parsed?.error || "Failed to post" }, { status: 500 });
     }
