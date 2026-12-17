@@ -48,6 +48,13 @@ export const runtimeConfig = {
   llamaswapStatusFile:
     process.env.MC_LLAMASWAP_STATUS_FILE || join(SHARED, "bernie", "llamaswap-status.json"),
 
+  // Inference Core live feeds (2026-12-17). The Mac exporter serves its latest
+  // snapshot over HTTP every 2 s; the file above is only the fallback. Both
+  // model gates are read directly for the PC panel and the controls.
+  llamaswapLiveUrl: process.env.MC_LLAMASWAP_LIVE_URL || "http://192.168.4.38:8092",
+  macGateUrl: process.env.MC_MAC_GATE_URL || "http://192.168.4.38:8080",
+  pcGateUrl: process.env.MC_PC_GATE_URL || "http://192.168.4.36:8080",
+
   // Hermes delegate_task children (running + last 24h) with their reasoning /
   // tool-call timelines, written every 5s by the hermes-subagents-export
   // LaunchAgent on the Mac. Powers the Hermes subagent cards on the Agents tab.
